@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="theme-color" content="#080d18" />
+  <title>RallyVision | Badminton Shuttle Tracking</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <a class="brand" href="#">
+        <span class="brand-mark"><span></span><span></span><span></span></span>
+        <span>RALLY<span class="brand-light">VISION</span></span>
+        <span class="beta">SHUTTLE AI</span>
+      </a>
+      <div class="topbar-center"><span class="live-dot"></span> BADMINTON SHUTTLE PERFORMANCE LAB</div>
+      <div class="topbar-right"><span class="status-pill"><span class="status-dot"></span><span id="systemStatus">CHƯA CÓ VIDEO</span></span></div>
+    </header>
+
+    <main class="workspace">
+      <aside class="sidebar">
+        <div class="section-kicker">WORKSPACE / 01</div>
+        <h1>Theo dõi<br><em>trái cầu.</em></h1>
+        <p class="intro">Tập trung phát hiện quả cầu lông, bám quỹ đạo và ước tính tốc độ theo từng khung hình.</p>
+
+        <label class="upload-card" for="videoInput" id="uploadCard">
+          <span class="upload-icon">↑</span>
+          <strong>Chọn video của bạn</strong>
+          <small>MP4, MOV, WEBM · AI chạy bằng Python trên máy của bạn</small>
+          <span class="upload-cta">DUYỆT TỆP <b>↗</b></span>
+        </label>
+        <input id="videoInput" type="file" accept="video/*" hidden />
+        <div class="file-meta" id="fileMeta">Chưa chọn tệp video</div>
+
+        <div class="side-divider"></div>
+        <div class="section-heading"><span>01</span> HIỆU CHUẨN TỐC ĐỘ</div>
+        <div class="control-block">
+          <div class="control-title">Khoảng cách thực tế <span class="info" title="Chọn hai điểm trên sân có khoảng cách đã biết để quy đổi pixel sang mét.">i</span></div>
+          <p class="control-help">Chọn hai điểm trên sân và nhập khoảng cách thật giữa chúng. Nên chọn đoạn sân gần độ sâu của quả cầu.</p>
+          <div class="input-row">
+            <input id="calibrationMeters" type="number" min="0.1" step="0.1" value="6.1" aria-label="Khoảng cách thực tế (mét)" />
+            <span>MÉT</span>
+          </div>
+          <button class="button button-ghost full" id="calibrateBtn" disabled>⌖ &nbsp; CHỌN 2 ĐIỂM TRÊN SÂN</button>
+          <div class="calibration-state" id="calibrationState">Chưa hiệu chuẩn · Hiển thị px/s</div>
+        </div>
+
+        <div class="side-divider"></div>
+        <div class="section-heading"><span>02</span> SHUTTLE TRACKING</div>
+        <div class="control-block">
+          <p class="control-help">TrackNetV3 phân tích chuỗi frame để dự đoán heatmap vị trí cầu. InpaintNet hỗ trợ khôi phục những đoạn quỹ đạo bị mất hoặc bị che khuất.</p>
+          <button class="button button-primary full" id="autoTrackBtn" disabled><span>◎</span> PHÂN TÍCH BẰNG TRACKNETV3</button>
+          <div class="model-state" id="modelState"><span class="tiny-dot"></span> Đang kiểm tra backend AI…</div>
+          <div class="model-note">Cần cài Python/PyTorch và checkpoint TrackNetV3. Nhấn nút phân tích sau khi mở backend cục bộ.</div>
+          <div class="toggle-row compact-toggle">
+            <div><strong>Hiển thị quỹ đạo</strong><small>Vẽ vệt di chuyển của cầu</small></div>
+            <span class="toggle on" id="trailToggle"><i></i></span>
+          </div>
+        </div>
+
+        <div class="side-divider"></div>
+        <div class="section-heading"><span>03</span> ĐÁNH DẤU BỔ SUNG</div>
+        <div class="control-block">
+          <p class="control-help">Khi AI bỏ sót cầu, tạm dừng video, bật chế độ này rồi nhấp chính xác vào quả cầu. Dùng phím , và . để lùi/tiến từng frame.</p>
+          <button class="button button-ghost full" id="manualModeBtn" disabled>＋ &nbsp; ĐÁNH DẤU CẦU THỦ CÔNG</button>
+          <div class="shuttle-state" id="manualState">Chế độ thủ công đang tắt</div>
+          <button class="text-button" id="undoPointBtn" disabled>↶ Hoàn tác điểm cuối</button>
+        </div>
+        <div class="side-foot"><span class="privacy-icon">◈</span> Video được gửi tới backend localhost trên chính máy của bạn để chạy mô hình; không gửi tới máy chủ bên ngoài.</div>
+      </aside>
+
+      <section class="main-column">
+        <div class="page-heading">
+          <div><div class="section-kicker">OBJECT TRACKING / LIVE WORKSPACE</div><h2>Shuttle <span>Overview</span></h2></div>
+          <div class="heading-actions"><button class="button button-outline" id="exportBtn" disabled>↓ &nbsp; XUẤT CSV</button><button class="icon-button" id="resetBtn" title="Làm mới">↻</button></div>
+        </div>
+
+        <div class="video-card">
+          <div class="video-card-top">
+            <div class="video-title"><span class="red-square"></span><strong>COURT FEED</strong><span id="videoResolution">1280 × 720</span></div>
+            <div class="video-tags"><span class="tag tag-neutral" id="videoTag">NO SIGNAL</span><span class="tag tag-green"><i></i> LOCAL AI BACKEND</span></div>
+          </div>
+          <div class="video-stage" id="videoStage">
+            <div class="empty-state" id="emptyState">
+              <div class="empty-court"><div class="court-net"></div><div class="court-mid"></div><div class="court-circle"></div></div>
+              <strong>Chưa có tín hiệu video</strong><span>Tải video trận đấu lên để bắt đầu tracking trái cầu</span>
+              <button class="button button-primary" id="emptyUploadBtn">↑ &nbsp; TẢI VIDEO LÊN</button>
+            </div>
+            <video id="video" playsinline preload="metadata"></video>
+            <canvas id="overlay"></canvas>
+            <div class="video-hud hud-left" id="hudLeft" hidden><span class="hud-label">DETECTIONS</span><strong id="hudDetectionCount">0</strong><small>SHUTTLE POINTS</small></div>
+            <div class="video-hud hud-right" id="hudRight" hidden><span class="hud-label">SHUTTLE SPEED</span><strong id="hudShuttleSpeed">--</strong><small id="hudSpeedUnit">KM/H · EST.</small></div>
+            <div class="stage-hint" id="stageHint" hidden>⌖ Chọn hai điểm trên sân</div>
+          </div>
+          <div class="video-controls">
+            <button class="play-button" id="playBtn" disabled aria-label="Phát">▶</button>
+            <button class="step-button" id="backFrameBtn" disabled title="Lùi 1 khung hình">−1f</button>
+            <button class="step-button" id="forwardFrameBtn" disabled title="Tiến 1 khung hình">+1f</button>
+            <div class="timeline-wrap"><div class="timeline-time"><span id="currentTime">00:00.0</span><span id="durationTime">00:00.0</span></div><input id="seekBar" type="range" min="0" max="1000" value="0" disabled /></div>
+            <span class="fps-label" id="fpsLabel">30 FPS</span>
+          </div>
+        </div>
+
+        <div class="metrics-grid">
+          <div class="metric-card metric-accent"><div class="metric-top"><span>SHUTTLE / CURRENT</span><span class="metric-symbol">↗</span></div><div class="metric-value" id="metricShuttle">-- <small>km/h</small></div><div class="metric-caption" id="metricShuttleCaption">Chưa phát hiện chuyển động cầu</div></div>
+          <div class="metric-card"><div class="metric-top"><span>MAX RECORDED SPEED</span><span class="metric-symbol">⌁</span></div><div class="metric-value" id="metricMaxSpeed">-- <small>km/h</small></div><div class="metric-caption" id="metricMaxSpeedCaption">Chưa có dữ liệu tốc độ</div></div>
+          <div class="metric-card"><div class="metric-top"><span>DETECTED POINTS</span><span class="metric-symbol">◎</span></div><div class="metric-value" id="metricDetectionCount">0</div><div class="metric-caption">Số vị trí cầu được ghi nhận</div></div>
+          <div class="metric-card"><div class="metric-top"><span>TRACKED DISTANCE</span><span class="metric-symbol">⌖</span></div><div class="metric-value" id="metricDistance">-- <small>m</small></div><div class="metric-caption" id="metricDistanceCaption">Tổng quãng đường ước tính</div></div>
+        </div>
+
+        <div class="lower-grid shuttle-lower-grid">
+          <div class="panel chart-panel">
+            <div class="panel-heading"><div><div class="section-kicker">VELOCITY / TIMELINE</div><h3>Lịch sử tốc độ cầu</h3></div><span class="panel-unit" id="chartUnit">KM/H</span></div>
+            <div class="chart-wrap"><canvas id="speedChart" width="760" height="250"></canvas><div class="chart-empty" id="chartEmpty">Tốc độ sẽ xuất hiện sau khi ghi nhận ít nhất 2 vị trí cầu.</div></div>
+            <div class="court-caption">Tốc độ được tính từ độ dịch chuyển giữa các frame liên tiếp.</div>
+          </div>
+          <div class="panel log-panel">
+            <div class="panel-heading"><div><div class="section-kicker">OBJECT / DETECTION LOG</div><h3>Các điểm cầu gần nhất</h3></div><span class="panel-unit">LATEST 8</span></div>
+            <div class="log-table-wrap">
+              <table class="log-table">
+                <thead><tr><th>THỜI GIAN</th><th>VỊ TRÍ</th><th>NGUỒN</th><th>TỐC ĐỘ</th></tr></thead>
+                <tbody id="detectionLog"><tr><td colspan="4" class="log-empty">Chưa có điểm cầu nào.</td></tr></tbody>
+              </table>
+            </div>
+            <div class="log-note">TRACKNET = mô hình AI · MANUAL = bạn đánh dấu</div>
+          </div>
+        </div>
+        <footer class="app-footer"><span>RALLYVISION <b>0.4.0</b></span><span>TRACKNETV3 · TEMPORAL HEATMAP</span><span>BUILT FOR THE COURT <b>✳</b></span></footer>
+      </section>
+    </main>
+  </div>
+  <div class="toast" id="toast" role="status"></div>
+  <script type="module" src="app.js"></script>
+</body>
+</html>
