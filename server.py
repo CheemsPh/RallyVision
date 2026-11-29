@@ -15,7 +15,7 @@ import sys
 import tempfile
 import time
 from pathlib import Path
-from typing import Any
+from typing import Any, Dict, List, Tuple
 
 import cv2
 from fastapi import FastAPI, File, HTTPException, UploadFile
@@ -38,7 +38,7 @@ app.add_middleware(
 )
 
 
-def model_status() -> dict[str, Any]:
+def model_status() -> Dict[str, Any]:
     repo_ok = (TRACKNET_DIR / "predict.py").is_file()
     tracknet_ok = TRACKNET_CHECKPOINT.is_file()
     inpaint_ok = INPAINT_CHECKPOINT.is_file()
@@ -64,11 +64,11 @@ def model_status() -> dict[str, Any]:
 
 
 @app.get("/health")
-def health() -> dict[str, Any]:
+def health() -> Dict[str, Any]:
     return model_status()
 
 
-def _read_video_meta(path: Path) -> tuple[float, int, int, int]:
+def _read_video_meta(path: Path) -> Tuple[float, int, int, int]:
     cap = cv2.VideoCapture(str(path))
     if not cap.isOpened():
         raise ValueError("OpenCV không mở được video. Hãy thử MP4 mã hóa H.264.")
@@ -82,7 +82,7 @@ def _read_video_meta(path: Path) -> tuple[float, int, int, int]:
     return fps, frames, width, height
 
 
-def _run_inference(video_path: Path, output_dir: Path) -> dict[str, Any]:
+def _run_inference(video_path: Path, output_dir: Path) -> Dict[str, Any]:
     predictor = TRACKNET_DIR / "predict.py"
     command = [
         sys.executable,
@@ -126,7 +126,7 @@ def _run_inference(video_path: Path, output_dir: Path) -> dict[str, Any]:
         else:
             raise RuntimeError("TrackNetV3 chạy xong nhưng không tìm thấy file *_ball.csv.")
 
-    points: list[dict[str, Any]] = []
+    points: List[Dict[str, Any]] = []
     with csv_path.open("r", newline="", encoding="utf-8-sig") as handle:
         reader = csv.DictReader(handle)
         required = {"Frame", "X", "Y", "Visibility"}
@@ -157,7 +157,7 @@ def _run_inference(video_path: Path, output_dir: Path) -> dict[str, Any]:
 
 
 @app.post("/analyze")
-async def analyze(file: UploadFile = File(...)) -> dict[str, Any]:
+async def analyze(file: UploadFile = File(...)) -> Dict[str, Any]:
     status = model_status()
     if not status["ready"]:
         raise HTTPException(status_code=503, detail=status["message"])
